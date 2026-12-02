@@ -228,3 +228,19 @@ func TestFullSyncHeartbeat(t *testing.T) {
 		t.Fatal("incorrect authority heartbeat expiry")
 	}
 }
+
+func TestCylinderEnemyHitSlots(t *testing.T) {
+	key := sceneKey{seed: 1, scene: 5, room: 0}
+	lease := sceneLease{Owner: 4, Epoch: 7}
+	biri := `{"version":1,"scene":5,"room":0,"seed":1,"epoch":7,"actor":25,"actorType":52,"flags":256,"damage":0,"element":0}`
+	wolfTail := `{"version":1,"scene":5,"room":0,"seed":1,"epoch":7,"actor":26,"actorType":431,"flags":256,"damage":0,"element":5}`
+	wolfInvalid := `{"version":1,"scene":5,"room":0,"seed":1,"epoch":7,"actor":26,"actorType":431,"flags":256,"damage":0,"element":6}`
+	biriInvalid := `{"version":1,"scene":5,"room":0,"seed":1,"epoch":7,"actor":25,"actorType":52,"flags":256,"damage":0,"element":1}`
+	if !validFullSyncPacket(biri, "FULLSYNC_ENEMY_HIT", key, lease, 8) ||
+		!validFullSyncPacket(wolfTail, "FULLSYNC_ENEMY_HIT", key, lease, 8) ||
+		validFullSyncPacket(wolfTail, "FULLSYNC_ENEMY_HIT", key, lease, 4) ||
+		validFullSyncPacket(wolfInvalid, "FULLSYNC_ENEMY_HIT", key, lease, 8) ||
+		validFullSyncPacket(biriInvalid, "FULLSYNC_ENEMY_HIT", key, lease, 8) {
+		t.Fatal("cylinder hit-slot validation failed")
+	}
+}

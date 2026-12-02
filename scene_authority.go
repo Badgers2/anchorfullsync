@@ -142,7 +142,7 @@ func validFullSyncPacket(packet string, kind string, key sceneKey, lease sceneLe
 		}
 		// A new actor type must have a client-side native combat adapter.
 		switch actorType.Int() {
-		case 0x1B, 0x55, 0x1C0: // Tektite, Deku Baba and Guay
+		case 0x1B, 0x55, 0x1C0, 0x34, 0x1AF: // Tektite, Deku Baba, Guay, Biri, Wolfos
 		default:
 			return false
 		}
@@ -186,8 +186,17 @@ func validFullSyncPacket(packet string, kind string, key sceneKey, lease sceneLe
 		bounce := gjson.Get(packet, "bounced")
 		return sender != lease.Owner && (bounce.Type == gjson.True || bounce.Type == gjson.False)
 	case "FULLSYNC_GOHMA_HIT", "FULLSYNC_LARVA_HIT", "FULLSYNC_DODONGO_HIT", "FULLSYNC_KEESE_HIT", "FULLSYNC_ENEMY_HIT":
-		if kind == "FULLSYNC_ENEMY_HIT" && !fullSyncInteger(gjson.Get(packet, "element"), 0, 7) {
-			return false
+		if kind == "FULLSYNC_ENEMY_HIT" {
+			maxElement := 0
+			switch gjson.Get(packet, "actorType").Int() {
+			case 0x55: // Deku Baba
+				maxElement = 6
+			case 0x1AF: // Wolfos: four spheres, body cylinder, tail cylinder
+				maxElement = 5
+			}
+			if !fullSyncInteger(gjson.Get(packet, "element"), 0, float64(maxElement)) {
+				return false
+			}
 		}
 		if kind == "FULLSYNC_DODONGO_HIT" {
 			limb := gjson.Get(packet, "limb")
