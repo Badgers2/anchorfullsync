@@ -93,7 +93,8 @@ func (c *Client) handleFullSync(packet string, kind string) {
 		}
 		if (kind == "FULLSYNC_GOHMA_HIT" || kind == "FULLSYNC_LARVA_HIT" ||
 			kind == "FULLSYNC_DODONGO_HIT" || kind == "FULLSYNC_DODONGO_BOMB" ||
-			kind == "FULLSYNC_KEESE_HIT" || kind == "FULLSYNC_KEESE_CONTACT") && member.id != lease.Owner {
+			kind == "FULLSYNC_KEESE_HIT" || kind == "FULLSYNC_KEESE_CONTACT" ||
+			kind == "FULLSYNC_ENEMY_HIT" || kind == "FULLSYNC_ENEMY_CONTACT") && member.id != lease.Owner {
 			continue
 		}
 		member.sendPacket(packet)
@@ -122,6 +123,19 @@ func validFullSyncPacket(packet string, kind string, key sceneKey, lease sceneLe
 			return false
 		}
 	}
+	if kind == "FULLSYNC_ENEMY_STATE" || kind == "FULLSYNC_ENEMY_HIT" || kind == "FULLSYNC_ENEMY_CONTACT" {
+		actorType := gjson.Get(packet, "actorType")
+		if !fullSyncInteger(gjson.Get(packet, "actor"), 1, 16777216) ||
+			!fullSyncInteger(actorType, 0, 511) {
+			return false
+		}
+		// A new actor type must have a client-side native combat adapter.
+		switch actorType.Int() {
+		case 0x1B, 0x55: // Tektite and Deku Baba
+		default:
+			return false
+		}
+	}
 	switch kind {
 	case "FULLSYNC_GOHMA_STATE", "FULLSYNC_GOHMA_HIT", "FULLSYNC_LARVA_STATE", "FULLSYNC_LARVA_HIT":
 		if key.scene != 0x11 {
@@ -139,7 +153,7 @@ func validFullSyncPacket(packet string, kind string, key sceneKey, lease sceneLe
 		}
 	}
 	switch kind {
-	case "FULLSYNC_GOHMA_STATE", "FULLSYNC_LARVA_STATE", "FULLSYNC_DODONGO_STATE", "FULLSYNC_KEESE_STATE":
+	case "FULLSYNC_GOHMA_STATE", "FULLSYNC_LARVA_STATE", "FULLSYNC_DODONGO_STATE", "FULLSYNC_KEESE_STATE", "FULLSYNC_ENEMY_STATE":
 		return sender == lease.Owner && gjson.Get(packet, "state").IsObject()
 	case "FULLSYNC_DODONGO_BOMB":
 		if sender == lease.Owner || !gjson.Get(packet, "position").IsArray() {
@@ -157,7 +171,13 @@ func validFullSyncPacket(packet string, kind string, key sceneKey, lease sceneLe
 		return true
 	case "FULLSYNC_KEESE_CONTACT":
 		return sender != lease.Owner
-	case "FULLSYNC_GOHMA_HIT", "FULLSYNC_LARVA_HIT", "FULLSYNC_DODONGO_HIT", "FULLSYNC_KEESE_HIT":
+	case "FULLSYNC_ENEMY_CONTACT":
+		bounce := gjson.Get(packet, "bounced")
+		return sender != lease.Owner && (bounce.Type == gjson.True || bounce.Type == gjson.False)
+	case "FULLSYNC_GOHMA_HIT", "FULLSYNC_LARVA_HIT", "FULLSYNC_DODONGO_HIT", "FULLSYNC_KEESE_HIT", "FULLSYNC_ENEMY_HIT":
+		if kind == "FULLSYNC_ENEMY_HIT" && !fullSyncInteger(gjson.Get(packet, "element"), 0, 31) {
+			return false
+		}
 		if kind == "FULLSYNC_DODONGO_HIT" {
 			limb := gjson.Get(packet, "limb")
 			if limb.Type != gjson.Number || limb.Float() != float64(limb.Int()) || limb.Int() < 0 || limb.Int() > 18 {

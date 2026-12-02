@@ -153,3 +153,54 @@ func TestKeesePacketScope(t *testing.T) {
 		}
 	}
 }
+
+func TestGenericEnemyPacketScope(t *testing.T) {
+	key := sceneKey{seed: 1, scene: 5, room: 0}
+	lease := sceneLease{Owner: 4, Epoch: 7}
+	state := `{"version":1,"scene":5,"room":0,"seed":1,"epoch":7,"actor":25,"actorType":27,"state":{}}`
+	hit := `{"version":1,"scene":5,"room":0,"seed":1,"epoch":7,"actor":25,"actorType":85,"flags":256,"damage":0,"element":6}`
+	contact := `{"version":1,"scene":5,"room":0,"seed":1,"epoch":7,"actor":25,"actorType":27,"bounced":false}`
+	if !validFullSyncPacket(state, "FULLSYNC_ENEMY_STATE", key, lease, 4) ||
+		validFullSyncPacket(state, "FULLSYNC_ENEMY_STATE", key, lease, 8) ||
+		!validFullSyncPacket(hit, "FULLSYNC_ENEMY_HIT", key, lease, 8) ||
+		validFullSyncPacket(hit, "FULLSYNC_ENEMY_HIT", key, lease, 4) ||
+		!validFullSyncPacket(contact, "FULLSYNC_ENEMY_CONTACT", key, lease, 8) {
+		t.Fatal("generic enemy authority validation failed")
+	}
+	for _, invalid := range []string{
+		`{"version":1,"scene":5,"room":0,"seed":1,"epoch":7,"actor":25,"actorType":999,"state":{}}`,
+		`{"version":1,"scene":5,"room":0,"seed":1,"epoch":7,"actor":25,"actorType":85,"flags":256,"damage":0,"element":32}`,
+	} {
+		if validFullSyncPacket(invalid, "FULLSYNC_ENEMY_STATE", key, lease, 4) ||
+			validFullSyncPacket(invalid, "FULLSYNC_ENEMY_HIT", key, lease, 8) {
+			t.Fatal("invalid enemy packet accepted")
+		}
+	}
+}
+
+func TestTransientFlagScope(t *testing.T) {
+	key := sceneKey{seed: 1, scene: 5, room: 0, build: "a"}
+	p := `{"version":1,"scene":5,"room":0,"seed":1,"flagKind":"switch","flag":56,"set":true}`
+	if !validFullSyncTempFlag(p, key) {
+		t.Fatal("valid room switch rejected")
+	}
+	for _, bad := range []string{
+		`{"version":1,"scene":5,"room":0,"seed":1,"flagKind":"switch","flag":64,"set":true}`,
+		`{"version":1,"scene":5,"room":0,"seed":1,"flagKind":"clear","flag":32,"set":true}`,
+		`{"version":1,"scene":5,"room":0,"seed":1,"flagKind":"switch","flag":56,"set":1}`,
+		`{"version":1,"scene":5,"room":1,"seed":1,"flagKind":"switch","flag":56,"set":true}`,
+	} {
+		if validFullSyncTempFlag(bad, key) {
+			t.Fatal("malformed or out-of-scope transient flag accepted")
+		}
+	}
+	other := key
+	other.room = 1
+	if sameTransientFlagScope(key, other, true) || !sameTransientFlagScope(key, other, false) {
+		t.Fatal("room and scene lifetimes must remain distinct")
+	}
+	other.seed = 2
+	if sameTransientFlagScope(key, other, false) {
+		t.Fatal("different seed accepted")
+	}
+}
