@@ -76,6 +76,14 @@ func (c *Client) handlePacket(packet string) {
 		c.mu.Unlock()
 	}
 
+	if packetType == "FULLSYNC_REQUEST_SCENE_AUTHORITY" {
+		c.handleSceneAuthorityRequest()
+		return
+	}
+	if packetType == "FULLSYNC_SCENE_AUTHORITY" {
+		return // Server-generated packets only.
+	}
+
 	targetClientId := gjson.Get(packet, "targetClientId")
 
 	if targetClientId.Exists() {
