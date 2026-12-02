@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"math"
+	"time"
 
 	"github.com/tidwall/gjson"
 	"github.com/tidwall/sjson"
@@ -22,6 +23,12 @@ func sceneFromState(state string) (sceneKey, bool) {
 
 // FullSync packets are restricted to opted-in clients in the same team,
 // seed, scene, room and build. Serialize membership decisions per team.
+const fullSyncHeartbeatTimeout = 5 * time.Second
+
+func freshFullSyncHeartbeat(last, now time.Time) bool {
+	return !last.IsZero() && !last.After(now) && now.Sub(last) <= fullSyncHeartbeatTimeout
+}
+
 func (c *Client) fullSyncMembers() (*Team, sceneKey, []*Client, bool) {
 	c.mu.Lock()
 	team, state := c.team, c.state
@@ -32,11 +39,13 @@ func (c *Client) fullSyncMembers() (*Team, sceneKey, []*Client, bool) {
 	}
 	version := gjson.Get(state, "clientVersion").String()
 	members := make([]*Client, 0)
+	now := time.Now()
 	c.room.clients.Range(func(_, value interface{}) bool {
 		other := value.(*Client)
 		other.mu.Lock()
 		otherKey, ok := sceneFromState(other.state)
 		if other.conn != nil && other.team == team && ok && otherKey == key &&
+			freshFullSyncHeartbeat(other.fullSyncHeartbeat, now) &&
 			gjson.Get(other.state, "fullSync").Bool() &&
 			gjson.Get(other.state, "clientVersion").String() == version {
 			members = append(members, other)
@@ -49,6 +58,9 @@ func (c *Client) fullSyncMembers() (*Team, sceneKey, []*Client, bool) {
 
 func (c *Client) handleFullSync(packet string, kind string) {
 	c.mu.Lock()
+	if kind == "FULLSYNC_REQUEST_SCENE_AUTHORITY" {
+		c.fullSyncHeartbeat = time.Now()
+	}
 	team := c.team
 	c.mu.Unlock()
 	if team == nil {
@@ -131,7 +143,7 @@ func validFullSyncPacket(packet string, kind string, key sceneKey, lease sceneLe
 		}
 		// A new actor type must have a client-side native combat adapter.
 		switch actorType.Int() {
-		case 0x1B, 0x55: // Tektite and Deku Baba
+		case 0x1B, 0x55, 0x1C0: // Tektite, Deku Baba and Guay
 		default:
 			return false
 		}
@@ -175,7 +187,7 @@ func validFullSyncPacket(packet string, kind string, key sceneKey, lease sceneLe
 		bounce := gjson.Get(packet, "bounced")
 		return sender != lease.Owner && (bounce.Type == gjson.True || bounce.Type == gjson.False)
 	case "FULLSYNC_GOHMA_HIT", "FULLSYNC_LARVA_HIT", "FULLSYNC_DODONGO_HIT", "FULLSYNC_KEESE_HIT", "FULLSYNC_ENEMY_HIT":
-		if kind == "FULLSYNC_ENEMY_HIT" && !fullSyncInteger(gjson.Get(packet, "element"), 0, 31) {
+		if kind == "FULLSYNC_ENEMY_HIT" && !fullSyncInteger(gjson.Get(packet, "element"), 0, 7) {
 			return false
 		}
 		if kind == "FULLSYNC_DODONGO_HIT" {

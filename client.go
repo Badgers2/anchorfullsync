@@ -23,9 +23,11 @@ type Client struct {
 	state        string     // Client state, current scene, etc.
 	mu           sync.Mutex // Mutex for safely updating state
 	lastActivity time.Time
+	fullSyncHeartbeat time.Time
 }
 
 func (c *Client) attachConnLocked(conn net.Conn) {
+	c.fullSyncHeartbeat = time.Time{}
 	c.conn = conn
 	c.sendCh = make(chan string, sendQueueSize)
 	go c.writeLoop(conn, c.sendCh)

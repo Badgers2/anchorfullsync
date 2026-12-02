@@ -204,3 +204,27 @@ func TestTransientFlagScope(t *testing.T) {
 		t.Fatal("different seed accepted")
 	}
 }
+
+func TestGuayPacketScope(t *testing.T) {
+	key := sceneKey{seed: 1, scene: 5, room: 0}
+	lease := sceneLease{Owner: 4, Epoch: 7}
+	state := `{"version":1,"scene":5,"room":0,"seed":1,"epoch":7,"actor":25,"actorType":448,"state":{}}`
+	if !validFullSyncPacket(state, "FULLSYNC_ENEMY_STATE", key, lease, 4) ||
+		validFullSyncPacket(state, "FULLSYNC_ENEMY_STATE", key, lease, 8) {
+		t.Fatal("Guay authority validation failed")
+	}
+	hit := `{"version":1,"scene":5,"room":0,"seed":1,"epoch":7,"actor":25,"actorType":448,"flags":256,"damage":0,"element":8}`
+	if validFullSyncPacket(hit, "FULLSYNC_ENEMY_HIT", key, lease, 8) {
+		t.Fatal("out-of-range collider element accepted")
+	}
+}
+
+func TestFullSyncHeartbeat(t *testing.T) {
+	now := time.Unix(100, 0)
+	if freshFullSyncHeartbeat(time.Time{}, now) ||
+		freshFullSyncHeartbeat(now.Add(-6*time.Second), now) ||
+		freshFullSyncHeartbeat(now.Add(time.Second), now) ||
+		!freshFullSyncHeartbeat(now.Add(-time.Second), now) {
+		t.Fatal("incorrect authority heartbeat expiry")
+	}
+}
