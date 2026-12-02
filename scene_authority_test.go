@@ -40,33 +40,51 @@ func TestSceneIsolation(t *testing.T) {
 }
 
 func TestFullSyncPacketValidation(t *testing.T) {
-	key := sceneKey{seed: 1, scene: 2, room: 3}
+	key := sceneKey{seed: 1, scene: 17, room: 3}
 	lease := sceneLease{Owner: 4, Epoch: 7}
-	state := `{"version":1,"scene":2,"room":3,"seed":1,"epoch":7,"state":{}}`
+	state := `{"version":1,"scene":17,"room":3,"seed":1,"epoch":7,"state":{}}`
 	if !validFullSyncPacket(state, "FULLSYNC_GOHMA_STATE", key, lease, 4) {
 		t.Fatal("owner snapshot rejected")
 	}
 	if validFullSyncPacket(state, "FULLSYNC_GOHMA_STATE", key, lease, 8) {
 		t.Fatal("non-owner snapshot accepted")
 	}
-	hit := `{"version":1,"scene":2,"room":3,"seed":1,"epoch":7,"flags":1,"damage":2}`
+	hit := `{"version":1,"scene":17,"room":3,"seed":1,"epoch":7,"flags":1,"damage":2}`
 	if !validFullSyncPacket(hit, "FULLSYNC_GOHMA_HIT", key, lease, 8) ||
 		validFullSyncPacket(hit, "FULLSYNC_GOHMA_HIT", key, lease, 4) ||
 		validFullSyncPacket(hit, "FULLSYNC_GOHMA_HIT", key, sceneLease{4,8}, 8) ||
-		validFullSyncPacket(hit, "FULLSYNC_GOHMA_HIT", sceneKey{seed: 1, scene: 2, room: 4}, lease, 8) {
+		validFullSyncPacket(hit, "FULLSYNC_GOHMA_HIT", sceneKey{seed: 1, scene: 17, room: 4}, lease, 8) {
 		t.Fatal("hit scope validation failed")
 	}
 }
 
 func TestLarvaPacketScope(t *testing.T) {
-	key := sceneKey{seed: 1, scene: 2, room: 3}
+	key := sceneKey{seed: 1, scene: 17, room: 3}
 	lease := sceneLease{Owner: 4, Epoch: 7}
-	valid := `{"version":1,"scene":2,"room":3,"seed":1,"epoch":7,"child":2,"flags":1,"damage":0}`
+	valid := `{"version":1,"scene":17,"room":3,"seed":1,"epoch":7,"child":2,"flags":1,"damage":0}`
 	if !validFullSyncPacket(valid, "FULLSYNC_LARVA_HIT", key, lease, 8) {
 		t.Fatal("valid child hit rejected")
 	}
-	invalid := `{"version":1,"scene":2,"room":3,"seed":1,"epoch":7,"child":3,"flags":1,"damage":0}`
+	invalid := `{"version":1,"scene":17,"room":3,"seed":1,"epoch":7,"child":3,"flags":1,"damage":0}`
 	if validFullSyncPacket(invalid, "FULLSYNC_LARVA_HIT", key, lease, 8) {
 		t.Fatal("invalid child index accepted")
+	}
+}
+
+func TestDodongoPacketScope(t *testing.T) {
+	key := sceneKey{seed: 1, scene: 18, room: 0}
+	lease := sceneLease{Owner: 4, Epoch: 7}
+	bomb := `{"version":1,"scene":18,"room":0,"seed":1,"epoch":7,"position":[-890,-1523,-3304]}`
+	if !validFullSyncPacket(bomb, "FULLSYNC_DODONGO_BOMB", key, lease, 8) ||
+		validFullSyncPacket(bomb, "FULLSYNC_DODONGO_BOMB", key, lease, 4) {
+		t.Fatal("bomb intent authority check failed")
+	}
+	bad := `{"version":1,"scene":18,"room":0,"seed":1,"epoch":7,"position":[-890,999999,-3304]}`
+	if validFullSyncPacket(bad, "FULLSYNC_DODONGO_BOMB", key, lease, 8) {
+		t.Fatal("out-of-bounds bomb accepted")
+	}
+	hit := `{"version":1,"scene":18,"room":0,"seed":1,"epoch":7,"limb":0,"flags":256,"damage":0}`
+	if !validFullSyncPacket(hit, "FULLSYNC_DODONGO_HIT", key, lease, 8) {
+		t.Fatal("valid sword hit rejected")
 	}
 }

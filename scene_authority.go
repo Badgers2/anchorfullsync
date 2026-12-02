@@ -138,7 +138,8 @@ func (c *Client) handleFullSync(packet string, kind string) {
 		if member.id == c.id {
 			continue
 		}
-		if (kind == "FULLSYNC_GOHMA_HIT" || kind == "FULLSYNC_LARVA_HIT") && member.id != lease.Owner {
+		if (kind == "FULLSYNC_GOHMA_HIT" || kind == "FULLSYNC_LARVA_HIT" ||
+			kind == "FULLSYNC_DODONGO_HIT" || kind == "FULLSYNC_DODONGO_BOMB") && member.id != lease.Owner {
 			continue
 		}
 		member.sendPacket(packet)
@@ -155,6 +156,16 @@ func validFullSyncPacket(packet string, kind string, key sceneKey, lease sceneLe
 		gjson.Get(packet, "version").Int() != 1 {
 		return false
 	}
+	switch kind {
+	case "FULLSYNC_GOHMA_STATE", "FULLSYNC_GOHMA_HIT", "FULLSYNC_LARVA_STATE", "FULLSYNC_LARVA_HIT":
+		if key.scene != 0x11 {
+			return false
+		}
+	case "FULLSYNC_DODONGO_STATE", "FULLSYNC_DODONGO_HIT", "FULLSYNC_DODONGO_BOMB":
+		if key.scene != 0x12 {
+			return false
+		}
+	}
 	if kind == "FULLSYNC_LARVA_STATE" || kind == "FULLSYNC_LARVA_HIT" {
 		child := gjson.Get(packet, "child")
 		if child.Type != gjson.Number || child.Float() != float64(child.Int()) || child.Int() < 0 || child.Int() > 2 {
@@ -162,9 +173,29 @@ func validFullSyncPacket(packet string, kind string, key sceneKey, lease sceneLe
 		}
 	}
 	switch kind {
-	case "FULLSYNC_GOHMA_STATE", "FULLSYNC_LARVA_STATE":
+	case "FULLSYNC_GOHMA_STATE", "FULLSYNC_LARVA_STATE", "FULLSYNC_DODONGO_STATE":
 		return sender == lease.Owner && gjson.Get(packet, "state").IsObject()
-	case "FULLSYNC_GOHMA_HIT", "FULLSYNC_LARVA_HIT":
+	case "FULLSYNC_DODONGO_BOMB":
+		if sender == lease.Owner || !gjson.Get(packet, "position").IsArray() {
+			return false
+		}
+		coords := gjson.Get(packet, "position").Array()
+		if len(coords) != 3 {
+			return false
+		}
+		for _, n := range coords {
+			if n.Type != gjson.Number || n.Float() < -100000 || n.Float() > 100000 {
+				return false
+			}
+		}
+		return true
+	case "FULLSYNC_GOHMA_HIT", "FULLSYNC_LARVA_HIT", "FULLSYNC_DODONGO_HIT":
+		if kind == "FULLSYNC_DODONGO_HIT" {
+			limb := gjson.Get(packet, "limb")
+			if limb.Type != gjson.Number || limb.Float() != float64(limb.Int()) || limb.Int() < 0 || limb.Int() > 18 {
+				return false
+			}
+		}
 		flags := gjson.Get(packet, "flags").Uint()
 		damage := gjson.Get(packet, "damage").Int()
 		return sender != lease.Owner && flags > 0 && flags <= 0xffffffff && damage >= 0 && damage <= 8
