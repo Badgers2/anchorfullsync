@@ -2,58 +2,11 @@ package main
 
 import (
 	"encoding/json"
-	"sync"
+	"math"
 
 	"github.com/tidwall/gjson"
 	"github.com/tidwall/sjson"
 )
-
-// Scene authority is scoped to a team, seed, scene and room. The server
-// coordinates ownership; the owning game client will simulate actors.
-type sceneKey struct {
-	seed uint64
-	scene int64
-	room int64
-	build string
-}
-
-type sceneLease struct {
-	Owner uint64 `json:"owner"`
-	Epoch uint64 `json:"epoch"`
-}
-
-type sceneRegistry struct {
-	routeMu sync.Mutex
-	mu sync.Mutex
-	leases map[sceneKey]sceneLease
-	nextEpoch uint64
-}
-
-func (r *sceneRegistry) elect(key sceneKey, members []uint64) sceneLease {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	if r.leases == nil {
-		r.leases = make(map[sceneKey]sceneLease)
-	}
-	old := r.leases[key]
-	var owner uint64
-	for _, id := range members {
-		if id != 0 && (owner == 0 || id < owner) {
-			owner = id
-		}
-		if old.Owner != 0 && id == old.Owner {
-			return old
-		}
-	}
-	if owner == 0 {
-		delete(r.leases, key)
-		return sceneLease{}
-	}
-	r.nextEpoch++
-	lease := sceneLease{Owner: owner, Epoch: r.nextEpoch}
-	r.leases[key] = lease
-	return lease
-}
 
 func sceneFromState(state string) (sceneKey, bool) {
 	if !gjson.Get(state, "isSaveLoaded").Bool() {
@@ -61,7 +14,7 @@ func sceneFromState(state string) (sceneKey, bool) {
 	}
 	scene := gjson.Get(state, "sceneNum")
 	room := gjson.Get(state, "curRoomNum")
-	if !scene.Exists() || !room.Exists() || scene.Int() < 0 || scene.Int() >= 124 || room.Int() < 0 || room.Int() > 127 {
+	if !fullSyncInteger(scene, 0, 123) || !fullSyncInteger(room, 0, 127) || !fullSyncInteger(gjson.Get(state, "seed"), 0, 4294967295) {
 		return sceneKey{}, false
 	}
 	return sceneKey{gjson.Get(state, "seed").Uint(), scene.Int(), room.Int(), gjson.Get(state, "clientVersion").String()}, true
@@ -146,10 +99,17 @@ func (c *Client) handleFullSync(packet string, kind string) {
 	}
 }
 
+func fullSyncInteger(v gjson.Result, min, max float64) bool {
+	return v.Type == gjson.Number && !math.IsNaN(v.Float()) && !math.IsInf(v.Float(), 0) &&
+		v.Float() >= min && v.Float() <= max && v.Float() == math.Trunc(v.Float())
+}
+
 func validFullSyncPacket(packet string, kind string, key sceneKey, lease sceneLease, sender uint64) bool {
 	if len(packet) > 8192 || !gjson.Valid(packet) || lease.Owner == 0 ||
 		gjson.Get(packet, "epoch").Uint() != lease.Epoch ||
-		!gjson.Get(packet, "scene").Exists() || !gjson.Get(packet, "room").Exists() ||
+		!fullSyncInteger(gjson.Get(packet, "scene"), 0, 123) || !fullSyncInteger(gjson.Get(packet, "room"), 0, 127) ||
+		!fullSyncInteger(gjson.Get(packet, "seed"), 0, 4294967295) || !fullSyncInteger(gjson.Get(packet, "version"), 1, 1) ||
+		!fullSyncInteger(gjson.Get(packet, "epoch"), 1, 9007199254740991) ||
 		gjson.Get(packet, "scene").Int() != key.scene ||
 		gjson.Get(packet, "room").Int() != key.room ||
 		gjson.Get(packet, "seed").Uint() != key.seed ||
@@ -184,7 +144,7 @@ func validFullSyncPacket(packet string, kind string, key sceneKey, lease sceneLe
 			return false
 		}
 		for _, n := range coords {
-			if n.Type != gjson.Number || n.Float() < -100000 || n.Float() > 100000 {
+			if n.Type != gjson.Number || math.IsNaN(n.Float()) || math.IsInf(n.Float(), 0) || n.Float() < -100000 || n.Float() > 100000 {
 				return false
 			}
 		}
@@ -196,9 +156,8 @@ func validFullSyncPacket(packet string, kind string, key sceneKey, lease sceneLe
 				return false
 			}
 		}
-		flags := gjson.Get(packet, "flags").Uint()
-		damage := gjson.Get(packet, "damage").Int()
-		return sender != lease.Owner && flags > 0 && flags <= 0xffffffff && damage >= 0 && damage <= 8
+		return sender != lease.Owner && fullSyncInteger(gjson.Get(packet, "flags"), 1, 4294967295) &&
+			fullSyncInteger(gjson.Get(packet, "damage"), 0, 8)
 	}
 	return false
 }

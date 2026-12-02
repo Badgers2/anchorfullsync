@@ -1,6 +1,9 @@
 package main
 
-import "testing"
+import (
+	"testing"
+	"time"
+)
 
 func TestSceneAuthorityElection(t *testing.T) {
 	var registry sceneRegistry
@@ -86,5 +89,43 @@ func TestDodongoPacketScope(t *testing.T) {
 	hit := `{"version":1,"scene":18,"room":0,"seed":1,"epoch":7,"limb":0,"flags":256,"damage":0}`
 	if !validFullSyncPacket(hit, "FULLSYNC_DODONGO_HIT", key, lease, 8) {
 		t.Fatal("valid sword hit rejected")
+	}
+}
+
+func TestSceneLeaseExpiry(t *testing.T) {
+	var registry sceneRegistry
+	key := sceneKey{seed: 1, scene: 17, room: 0, build: "a"}
+	now := time.Unix(1000, 0)
+	first := registry.electAt(key, []uint64{4}, now)
+	renewed := registry.electAt(key, []uint64{4, 8}, now.Add(10*time.Second))
+	if renewed != first {
+		t.Fatal("active lease changed")
+	}
+	second := registry.electAt(key, []uint64{4}, now.Add(26*time.Second))
+	if second.Owner != 4 || second.Epoch <= first.Epoch {
+		t.Fatal("expired owner must receive a new epoch")
+	}
+	other := key
+	other.build = "b"
+	registry.electAt(other, []uint64{8}, now.Add(26*time.Second))
+	registry.electAt(key, []uint64{4}, now.Add(60*time.Second))
+	if _, ok := registry.leases[other]; ok {
+		t.Fatal("inactive build-specific lease was not pruned")
+	}
+}
+
+func TestFullSyncRejectMalformedNumbers(t *testing.T) {
+	key := sceneKey{seed: 1, scene: 17, room: 0}
+	lease := sceneLease{Owner: 4, Epoch: 7}
+	for _, packet := range []string{
+		`{"version":1,"scene":17,"room":0,"seed":1,"epoch":7,"flags":1.5,"damage":0}`,
+		`{"version":1,"scene":17,"room":0,"seed":1,"epoch":7,"flags":"1","damage":0}`,
+		`{"version":1,"scene":17,"room":0,"seed":1,"epoch":7,"flags":1}`,
+		`{"version":1,"scene":17,"room":0,"seed":1,"epoch":7.2,"flags":1,"damage":0}`,
+		`{"version":1,"scene":17.5,"room":0,"seed":1,"epoch":7,"flags":1,"damage":0}`,
+	} {
+		if validFullSyncPacket(packet, "FULLSYNC_GOHMA_HIT", key, lease, 8) {
+			t.Fatalf("malformed packet accepted: %s", packet)
+		}
 	}
 }

@@ -3,6 +3,7 @@ package main
 import (
 	"log"
 	"net"
+	"strings"
 	"sync"
 	"time"
 
@@ -84,6 +85,10 @@ func (c *Client) handlePacket(packet string) {
 		return
 	case "FULLSYNC_SCENE_AUTHORITY":
 		return // Server-generated packets only.
+	}
+
+	if strings.HasPrefix(packetType, "FULLSYNC_") {
+		return // Unknown protocol messages cannot fall through to unrestricted routing.
 	}
 
 	targetClientId := gjson.Get(packet, "targetClientId")
