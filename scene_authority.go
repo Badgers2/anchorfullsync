@@ -14,6 +14,7 @@ type sceneKey struct {
 	seed uint64
 	scene int64
 	room int64
+	build string
 }
 
 type sceneLease struct {
@@ -63,7 +64,7 @@ func sceneFromState(state string) (sceneKey, bool) {
 	if !scene.Exists() || !room.Exists() || scene.Int() < 0 || scene.Int() >= 124 || room.Int() < 0 || room.Int() > 127 {
 		return sceneKey{}, false
 	}
-	return sceneKey{gjson.Get(state, "seed").Uint(), scene.Int(), room.Int()}, true
+	return sceneKey{gjson.Get(state, "seed").Uint(), scene.Int(), room.Int(), gjson.Get(state, "clientVersion").String()}, true
 }
 
 // FullSync packets are restricted to opted-in clients in the same team,

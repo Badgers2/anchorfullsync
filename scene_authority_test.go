@@ -4,7 +4,7 @@ import "testing"
 
 func TestSceneAuthorityElection(t *testing.T) {
 	var registry sceneRegistry
-	key := sceneKey{1, 2, 3}
+	key := sceneKey{seed: 1, scene: 2, room: 3}
 	first := registry.elect(key, []uint64{8, 4})
 	if first.Owner != 4 || first.Epoch == 0 {
 		t.Fatalf("unexpected first lease: %+v", first)
@@ -26,8 +26,8 @@ func TestSceneAuthorityElection(t *testing.T) {
 
 func TestSceneIsolation(t *testing.T) {
 	var registry sceneRegistry
-	a := registry.elect(sceneKey{1, 2, 3}, []uint64{4})
-	b := registry.elect(sceneKey{1, 2, 4}, []uint64{8})
+	a := registry.elect(sceneKey{seed: 1, scene: 2, room: 3}, []uint64{4})
+	b := registry.elect(sceneKey{seed: 1, scene: 2, room: 4}, []uint64{8})
 	if a.Owner != 4 || b.Owner != 8 {
 		t.Fatal("rooms must be independent")
 	}
@@ -40,7 +40,7 @@ func TestSceneIsolation(t *testing.T) {
 }
 
 func TestFullSyncPacketValidation(t *testing.T) {
-	key := sceneKey{1, 2, 3}
+	key := sceneKey{seed: 1, scene: 2, room: 3}
 	lease := sceneLease{Owner: 4, Epoch: 7}
 	state := `{"version":1,"scene":2,"room":3,"seed":1,"epoch":7,"state":{}}`
 	if !validFullSyncPacket(state, "FULLSYNC_GOHMA_STATE", key, lease, 4) {
@@ -53,7 +53,7 @@ func TestFullSyncPacketValidation(t *testing.T) {
 	if !validFullSyncPacket(hit, "FULLSYNC_GOHMA_HIT", key, lease, 8) ||
 		validFullSyncPacket(hit, "FULLSYNC_GOHMA_HIT", key, lease, 4) ||
 		validFullSyncPacket(hit, "FULLSYNC_GOHMA_HIT", key, sceneLease{4,8}, 8) ||
-		validFullSyncPacket(hit, "FULLSYNC_GOHMA_HIT", sceneKey{1,2,4}, lease, 8) {
+		validFullSyncPacket(hit, "FULLSYNC_GOHMA_HIT", sceneKey{seed: 1, scene: 2, room: 4}, lease, 8) {
 		t.Fatal("hit scope validation failed")
 	}
 }
