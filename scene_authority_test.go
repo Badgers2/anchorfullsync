@@ -57,3 +57,16 @@ func TestFullSyncPacketValidation(t *testing.T) {
 		t.Fatal("hit scope validation failed")
 	}
 }
+
+func TestLarvaPacketScope(t *testing.T) {
+	key := sceneKey{seed: 1, scene: 2, room: 3}
+	lease := sceneLease{Owner: 4, Epoch: 7}
+	valid := `{"version":1,"scene":2,"room":3,"seed":1,"epoch":7,"child":2,"flags":1,"damage":0}`
+	if !validFullSyncPacket(valid, "FULLSYNC_LARVA_HIT", key, lease, 8) {
+		t.Fatal("valid child hit rejected")
+	}
+	invalid := `{"version":1,"scene":2,"room":3,"seed":1,"epoch":7,"child":3,"flags":1,"damage":0}`
+	if validFullSyncPacket(invalid, "FULLSYNC_LARVA_HIT", key, lease, 8) {
+		t.Fatal("invalid child index accepted")
+	}
+}

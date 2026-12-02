@@ -138,7 +138,7 @@ func (c *Client) handleFullSync(packet string, kind string) {
 		if member.id == c.id {
 			continue
 		}
-		if kind == "FULLSYNC_GOHMA_HIT" && member.id != lease.Owner {
+		if (kind == "FULLSYNC_GOHMA_HIT" || kind == "FULLSYNC_LARVA_HIT") && member.id != lease.Owner {
 			continue
 		}
 		member.sendPacket(packet)
@@ -155,10 +155,16 @@ func validFullSyncPacket(packet string, kind string, key sceneKey, lease sceneLe
 		gjson.Get(packet, "version").Int() != 1 {
 		return false
 	}
+	if kind == "FULLSYNC_LARVA_STATE" || kind == "FULLSYNC_LARVA_HIT" {
+		child := gjson.Get(packet, "child")
+		if child.Type != gjson.Number || child.Float() != float64(child.Int()) || child.Int() < 0 || child.Int() > 2 {
+			return false
+		}
+	}
 	switch kind {
-	case "FULLSYNC_GOHMA_STATE":
+	case "FULLSYNC_GOHMA_STATE", "FULLSYNC_LARVA_STATE":
 		return sender == lease.Owner && gjson.Get(packet, "state").IsObject()
-	case "FULLSYNC_GOHMA_HIT":
+	case "FULLSYNC_GOHMA_HIT", "FULLSYNC_LARVA_HIT":
 		flags := gjson.Get(packet, "flags").Uint()
 		damage := gjson.Get(packet, "damage").Int()
 		return sender != lease.Owner && flags > 0 && flags <= 0xffffffff && damage >= 0 && damage <= 8

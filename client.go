@@ -77,7 +77,8 @@ func (c *Client) handlePacket(packet string) {
 	}
 
 	switch packetType {
-	case "FULLSYNC_REQUEST_SCENE_AUTHORITY", "FULLSYNC_GOHMA_STATE", "FULLSYNC_GOHMA_HIT":
+	case "FULLSYNC_REQUEST_SCENE_AUTHORITY", "FULLSYNC_GOHMA_STATE", "FULLSYNC_GOHMA_HIT",
+		"FULLSYNC_LARVA_STATE", "FULLSYNC_LARVA_HIT":
 		c.handleFullSync(packet, packetType)
 		return
 	case "FULLSYNC_SCENE_AUTHORITY":
