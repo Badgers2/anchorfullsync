@@ -6,15 +6,17 @@ This branch is a development fork, not a finished multiplayer release. Use both 
 
 ## Implemented in source (requires multiplayer validation)
 
-- Server scene authority with team, seed, scene, room and build isolation, idle expiry and monotonic epochs.
-- Gohma, her eggs/larvae, King Dodongo and map-spawned Keese snapshots, combat intents and owner-driven AI.
+- Server scene authority with team, seed, scene, room and build isolation, idle expiry, a five-second authority heartbeat timeout and monotonic epochs.
+- Gohma, her eggs/larvae, King Dodongo and map-spawned Keese, Tektites, Deku Babas and Guays: snapshots, combat intents and owner-driven AI.
 - Personal current hearts, recovery hearts and damage; shared maximum-health progression.
 - Existing shared ammunition item grants with local consumption and preserved empty ammo counts when accepting a team snapshot.
 - Multiplayer target selection for supported encounter actors.
+- Existing persistent progression flags remain on the stock sync path. Transient switches/collectibles use live scene-scoped routing (room-scoped for switch 0x38–0x3F) and are never queued for offline replay. Native room-clear logic remains responsible for permanent clear flags.
+- Common enemy snapshots include native phase, animation, health and joint-sphere collision state. Confirmed map enemy removals are retained within an encounter across owner handoff.
 
 ## Not implemented or not verified
 
-The full build and in-game tests are not yet confirmed. All remaining bosses, dynamic enemy spawns, ordinary enemy types other than supported Keese, world mechanisms, projectiles, fully synchronized drops, shared resource spending, cutscene orchestration, death/rejoin behavior, and reliable offline grant replay are incomplete. Unsupported actors retain original Shipwright behavior. Enemy-randomizer compatibility is not implemented. Ownership migration may lose encounter state; do not use an important save.
+The full build and in-game tests are not yet confirmed. All remaining bosses, dynamic enemy spawns, ordinary enemy types beyond the supported Keese, Tektite, Deku Baba and Guay adapters, world mechanisms, projectiles, fully synchronized drops, shared resource spending, cutscene orchestration, death/rejoin behavior, and reliable offline grant replay are incomplete. Unsupported actors retain original Shipwright behavior. Enemy-randomizer compatibility is not implemented. Ownership migration may lose encounter state; do not use an important save.
 
 ## Test configuration
 
@@ -33,6 +35,13 @@ The full build and in-game tests are not yet confirmed. All remaining bosses, dy
 | King Dodongo: bomb from owner then replica | Both see swallow/explode and vulnerability; no consumed-but-rejected bomb under low latency |
 | King Dodongo: alternate sword hits and avoid fire | Matching roll/fire/health; damage applies only to contacted player |
 | Keese: several map-spawned bats; remote stun/hit | Correct actor identified, state/death synchronized; no duplicate drop generation |
+| Red/blue Tektite: jump, land, flip, ice stun and remote killing blow | Matching movement, full ice timer, native defeat, one set of drops |
+| Normal/large Deku Baba: stun, cut and prune to stick | Matching stem pose, native vulnerability, stick category no longer blocks enemy room-clear; stick pickup remains authority-local |
+| Guay: defeat, wait for respawn, repeat to giant variant | Same visibility, health, respawn and variant on both clients; normal defeat does not permanently remove actor |
+| Supported enemy outside owner's camera but visible to replica | Owner continues simulation; replica receives state and collision updates |
+| Native enemy-clear door | Opens using normal game logic when the actual room enemy-clear condition is met |
+| Temporary switch and collectible flags in same scene / other room / other scene | Correct live recipients only, no persistence after scene reload or reconnect; preserve original local exclusions |
+| Connected but unresponsive authority | Active peer receives a new epoch after heartbeat timeout; old hits are discarded |
 | Late join in an encounter | Observe initial snapshot and ensure no duplicated boss/enemy |
 | Authority disconnect and return | New owner/epoch, no frozen actors or old-owner control; record any state loss |
 | Separate rooms / team / seed / build | No combat messages accepted outside scope |
@@ -43,3 +52,5 @@ The full build and in-game tests are not yet confirmed. All remaining bosses, dy
 | 50/100/200 ms simulated latency | Observe hit loss, phase drift, duplicate effects, disconnect behavior |
 
 Record exact server/client commit IDs, platform, scene, steps, logs and outcome. A passing server unit test does not establish game correctness. Do not merge until builds and this matrix are verified.
+
+Additional limitations: transient flags currently send live changes only, not a complete temporary-state snapshot to late joiners. Ordinary enemies are matched only by existing map actor index and scene layer; dynamic spawns and cross-age/layout matching are not complete. FullSync currently trusts teammates' reported attack intents and is intended for cooperative private servers.

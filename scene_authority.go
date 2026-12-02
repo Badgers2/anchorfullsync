@@ -39,13 +39,12 @@ func (c *Client) fullSyncMembers() (*Team, sceneKey, []*Client, bool) {
 	}
 	version := gjson.Get(state, "clientVersion").String()
 	members := make([]*Client, 0)
-	now := time.Now()
 	c.room.clients.Range(func(_, value interface{}) bool {
 		other := value.(*Client)
 		other.mu.Lock()
 		otherKey, ok := sceneFromState(other.state)
 		if other.conn != nil && other.team == team && ok && otherKey == key &&
-			freshFullSyncHeartbeat(other.fullSyncHeartbeat, now) &&
+			freshFullSyncHeartbeat(other.fullSyncHeartbeat, time.Now()) &&
 			gjson.Get(other.state, "fullSync").Bool() &&
 			gjson.Get(other.state, "clientVersion").String() == version {
 			members = append(members, other)
