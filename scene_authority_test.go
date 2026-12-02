@@ -129,3 +129,27 @@ func TestFullSyncRejectMalformedNumbers(t *testing.T) {
 		}
 	}
 }
+
+func TestKeesePacketScope(t *testing.T) {
+	key := sceneKey{seed: 1, scene: 5, room: 0}
+	lease := sceneLease{Owner: 4, Epoch: 7}
+	state := `{"version":1,"scene":5,"room":0,"seed":1,"epoch":7,"actor":25,"state":{}}`
+	hit := `{"version":1,"scene":5,"room":0,"seed":1,"epoch":7,"actor":25,"flags":256,"damage":0}`
+	contact := `{"version":1,"scene":5,"room":0,"seed":1,"epoch":7,"actor":25}`
+	if !validFullSyncPacket(state, "FULLSYNC_KEESE_STATE", key, lease, 4) ||
+		validFullSyncPacket(state, "FULLSYNC_KEESE_STATE", key, lease, 8) ||
+		!validFullSyncPacket(hit, "FULLSYNC_KEESE_HIT", key, lease, 8) ||
+		!validFullSyncPacket(contact, "FULLSYNC_KEESE_CONTACT", key, lease, 8) ||
+		validFullSyncPacket(contact, "FULLSYNC_KEESE_CONTACT", key, lease, 4) {
+		t.Fatal("Keese ownership validation failed")
+	}
+	for _, malformed := range []string{
+		`{"version":1,"scene":5,"room":0,"seed":1,"epoch":7,"actor":0,"state":{}}`,
+		`{"version":1,"scene":5,"room":0,"seed":1,"epoch":7,"actor":1.5,"state":{}}`,
+		`{"version":1,"scene":5,"room":0,"seed":1,"epoch":7,"actor":16777217,"state":{}}`,
+	} {
+		if validFullSyncPacket(malformed, "FULLSYNC_KEESE_STATE", key, lease, 4) {
+			t.Fatal("invalid map actor identity accepted")
+		}
+	}
+}
