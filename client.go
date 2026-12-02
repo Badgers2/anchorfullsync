@@ -76,11 +76,11 @@ func (c *Client) handlePacket(packet string) {
 		c.mu.Unlock()
 	}
 
-	if packetType == "FULLSYNC_REQUEST_SCENE_AUTHORITY" {
-		c.handleSceneAuthorityRequest()
+	switch packetType {
+	case "FULLSYNC_REQUEST_SCENE_AUTHORITY", "FULLSYNC_GOHMA_STATE", "FULLSYNC_GOHMA_HIT":
+		c.handleFullSync(packet, packetType)
 		return
-	}
-	if packetType == "FULLSYNC_SCENE_AUTHORITY" {
+	case "FULLSYNC_SCENE_AUTHORITY":
 		return // Server-generated packets only.
 	}
 

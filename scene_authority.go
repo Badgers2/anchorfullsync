@@ -5,6 +5,7 @@ import (
 	"sync"
 
 	"github.com/tidwall/gjson"
+	"github.com/tidwall/sjson"
 )
 
 // Scene authority is scoped to a team, seed, scene and room. The server
@@ -21,6 +22,7 @@ type sceneLease struct {
 }
 
 type sceneRegistry struct {
+	routeMu sync.Mutex
 	mu sync.Mutex
 	leases map[sceneKey]sceneLease
 	nextEpoch uint64
@@ -64,38 +66,101 @@ func sceneFromState(state string) (sceneKey, bool) {
 	return sceneKey{gjson.Get(state, "seed").Uint(), scene.Int(), room.Int()}, true
 }
 
-// Request-only protocol until clients implement actor replication. No world
-// state mutation is accepted here.
-func (c *Client) handleSceneAuthorityRequest() {
+// FullSync packets are restricted to opted-in clients in the same team,
+// seed, scene, room and build. Serialize membership decisions per team.
+func (c *Client) fullSyncMembers() (*Team, sceneKey, []*Client, bool) {
 	c.mu.Lock()
 	team, state := c.team, c.state
 	c.mu.Unlock()
 	key, valid := sceneFromState(state)
-	if team == nil || !valid {
-		return
+	if team == nil || !valid || !gjson.Get(state, "fullSync").Bool() {
+		return nil, sceneKey{}, nil, false
 	}
-	members := make([]uint64, 0)
+	version := gjson.Get(state, "clientVersion").String()
+	members := make([]*Client, 0)
 	c.room.clients.Range(func(_, value interface{}) bool {
 		other := value.(*Client)
 		other.mu.Lock()
 		otherKey, ok := sceneFromState(other.state)
-		if other.conn != nil && other.team == team && ok && otherKey == key {
-			members = append(members, other.id)
+		if other.conn != nil && other.team == team && ok && otherKey == key &&
+			gjson.Get(other.state, "fullSync").Bool() &&
+			gjson.Get(other.state, "clientVersion").String() == version {
+			members = append(members, other)
 		}
 		other.mu.Unlock()
 		return true
 	})
-	lease := team.scenes.elect(key, members)
-	data, err := json.Marshal(map[string]interface{}{
-		"type": "FULLSYNC_SCENE_AUTHORITY",
-		"version": 1,
-		"seed": key.seed,
-		"scene": key.scene,
-		"room": key.room,
-		"owner": lease.Owner,
-		"epoch": lease.Epoch,
-	})
-	if err == nil {
-		c.sendPacket(string(data))
+	return team, key, members, true
+}
+
+func (c *Client) handleFullSync(packet string, kind string) {
+	c.mu.Lock()
+	team := c.team
+	c.mu.Unlock()
+	if team == nil {
+		return
 	}
+	team.scenes.routeMu.Lock()
+	defer team.scenes.routeMu.Unlock()
+	currentTeam, key, members, valid := c.fullSyncMembers()
+	if !valid || currentTeam != team {
+		return
+	}
+	ids := make([]uint64, 0, len(members))
+	senderPresent := false
+	for _, member := range members {
+		ids = append(ids, member.id)
+		senderPresent = senderPresent || member.id == c.id
+	}
+	if !senderPresent {
+		return
+	}
+	lease := team.scenes.elect(key, ids)
+	if kind == "FULLSYNC_REQUEST_SCENE_AUTHORITY" {
+		data, err := json.Marshal(map[string]interface{}{
+			"type": "FULLSYNC_SCENE_AUTHORITY", "version": 1,
+			"seed": key.seed, "scene": key.scene, "room": key.room,
+			"owner": lease.Owner, "epoch": lease.Epoch,
+		})
+		if err == nil {
+			c.sendPacket(string(data))
+		}
+		return
+	}
+	if !validFullSyncPacket(packet, kind, key, lease, c.id) {
+		return
+	}
+	// Stamp sender identity and route only to the encounter participants.
+	// These ephemeral packets must never enter the persistent save queue.
+	packet, _ = sjson.Set(packet, "clientId", c.id)
+	for _, member := range members {
+		if member.id == c.id {
+			continue
+		}
+		if kind == "FULLSYNC_GOHMA_HIT" && member.id != lease.Owner {
+			continue
+		}
+		member.sendPacket(packet)
+	}
+}
+
+func validFullSyncPacket(packet string, kind string, key sceneKey, lease sceneLease, sender uint64) bool {
+	if len(packet) > 8192 || !gjson.Valid(packet) || lease.Owner == 0 ||
+		gjson.Get(packet, "epoch").Uint() != lease.Epoch ||
+		!gjson.Get(packet, "scene").Exists() || !gjson.Get(packet, "room").Exists() ||
+		gjson.Get(packet, "scene").Int() != key.scene ||
+		gjson.Get(packet, "room").Int() != key.room ||
+		gjson.Get(packet, "seed").Uint() != key.seed ||
+		gjson.Get(packet, "version").Int() != 1 {
+		return false
+	}
+	switch kind {
+	case "FULLSYNC_GOHMA_STATE":
+		return sender == lease.Owner && gjson.Get(packet, "state").IsObject()
+	case "FULLSYNC_GOHMA_HIT":
+		flags := gjson.Get(packet, "flags").Uint()
+		damage := gjson.Get(packet, "damage").Int()
+		return sender != lease.Owner && flags > 0 && flags <= 0xffffffff && damage >= 0 && damage <= 8
+	}
+	return false
 }

@@ -38,3 +38,22 @@ func TestSceneIsolation(t *testing.T) {
 		t.Fatal("invalid rooms must not participate")
 	}
 }
+
+func TestFullSyncPacketValidation(t *testing.T) {
+	key := sceneKey{1, 2, 3}
+	lease := sceneLease{Owner: 4, Epoch: 7}
+	state := `{"version":1,"scene":2,"room":3,"seed":1,"epoch":7,"state":{}}`
+	if !validFullSyncPacket(state, "FULLSYNC_GOHMA_STATE", key, lease, 4) {
+		t.Fatal("owner snapshot rejected")
+	}
+	if validFullSyncPacket(state, "FULLSYNC_GOHMA_STATE", key, lease, 8) {
+		t.Fatal("non-owner snapshot accepted")
+	}
+	hit := `{"version":1,"scene":2,"room":3,"seed":1,"epoch":7,"flags":1,"damage":2}`
+	if !validFullSyncPacket(hit, "FULLSYNC_GOHMA_HIT", key, lease, 8) ||
+		validFullSyncPacket(hit, "FULLSYNC_GOHMA_HIT", key, lease, 4) ||
+		validFullSyncPacket(hit, "FULLSYNC_GOHMA_HIT", key, sceneLease{4,8}, 8) ||
+		validFullSyncPacket(hit, "FULLSYNC_GOHMA_HIT", sceneKey{1,2,4}, lease, 8) {
+		t.Fatal("hit scope validation failed")
+	}
+}
