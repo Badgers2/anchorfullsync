@@ -168,7 +168,8 @@ func validFullSyncPacket(packet string, kind string, key sceneKey, lease sceneLe
 	case "FULLSYNC_GOHMA_STATE", "FULLSYNC_LARVA_STATE", "FULLSYNC_DODONGO_STATE", "FULLSYNC_KEESE_STATE", "FULLSYNC_ENEMY_STATE":
 		return sender == lease.Owner && gjson.Get(packet, "state").IsObject()
 	case "FULLSYNC_DODONGO_BOMB", "FULLSYNC_ENEMY_BOMB":
-		if kind == "FULLSYNC_ENEMY_BOMB" && gjson.Get(packet, "actorType").Int() != 0x12 {
+		if kind == "FULLSYNC_ENEMY_BOMB" && (gjson.Get(packet, "actorType").Int() != 0x12 ||
+			!fullSyncInteger(gjson.Get(packet, "request"), 1, 4294967295)) {
 			return false
 		}
 		if sender == lease.Owner || !gjson.Get(packet, "position").IsArray() {

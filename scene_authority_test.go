@@ -268,13 +268,28 @@ func TestPolygonEnemyPacketScope(t *testing.T) {
 		{`{"version":1,"scene":5,"room":0,"seed":1,"epoch":7,"actor":25,"actorType":2,"flags":256,"damage":0,"element":2}`, "FULLSYNC_ENEMY_HIT", 8, false},
 		{`{"version":1,"scene":5,"room":0,"seed":1,"epoch":7,"actor":25,"actorType":18,"flags":256,"damage":0,"element":8}`, "FULLSYNC_ENEMY_HIT", 8, true},
 		{`{"version":1,"scene":5,"room":0,"seed":1,"epoch":7,"actor":25,"actorType":18,"flags":256,"damage":0,"element":9}`, "FULLSYNC_ENEMY_HIT", 8, false},
-		{`{"version":1,"scene":5,"room":0,"seed":1,"epoch":7,"actor":25,"actorType":18,"position":[10,20,30]}`, "FULLSYNC_ENEMY_BOMB", 8, true},
-		{`{"version":1,"scene":5,"room":0,"seed":1,"epoch":7,"actor":25,"actorType":18,"position":[10,20,30]}`, "FULLSYNC_ENEMY_BOMB", 4, false},
-		{`{"version":1,"scene":5,"room":0,"seed":1,"epoch":7,"actor":25,"actorType":2,"position":[10,20,30]}`, "FULLSYNC_ENEMY_BOMB", 8, false},
-		{`{"version":1,"scene":5,"room":0,"seed":1,"epoch":7,"actor":25,"actorType":18,"position":[10,20,100001]}`, "FULLSYNC_ENEMY_BOMB", 8, false},
+		{`{"version":1,"scene":5,"room":0,"seed":1,"epoch":7,"actor":25,"actorType":18,"request":123,"position":[10,20,30]}`, "FULLSYNC_ENEMY_BOMB", 8, true},
+		{`{"version":1,"scene":5,"room":0,"seed":1,"epoch":7,"actor":25,"actorType":18,"request":123,"position":[10,20,30]}`, "FULLSYNC_ENEMY_BOMB", 4, false},
+		{`{"version":1,"scene":5,"room":0,"seed":1,"epoch":7,"actor":25,"actorType":2,"request":123,"position":[10,20,30]}`, "FULLSYNC_ENEMY_BOMB", 8, false},
+		{`{"version":1,"scene":5,"room":0,"seed":1,"epoch":7,"actor":25,"actorType":18,"request":123,"position":[10,20,100001]}`, "FULLSYNC_ENEMY_BOMB", 8, false},
 	} {
 		if validFullSyncPacket(tc.packet, tc.kind, key, lease, tc.sender) != tc.valid {
 			t.Fatalf("incorrect polygon or bomb intent decision: %s", tc.packet)
+		}
+	}
+}
+
+func TestEnemyBombRequestIdentity(t *testing.T) {
+	key := sceneKey{seed: 1, scene: 5, room: 0}
+	lease := sceneLease{Owner: 4, Epoch: 7}
+	for _, bad := range []string{
+		`{"version":1,"scene":5,"room":0,"seed":1,"epoch":7,"actor":25,"actorType":18,"position":[10,20,30]}`,
+		`{"version":1,"scene":5,"room":0,"seed":1,"epoch":7,"actor":25,"actorType":18,"request":0,"position":[10,20,30]}`,
+		`{"version":1,"scene":5,"room":0,"seed":1,"epoch":7,"actor":25,"actorType":18,"request":1.5,"position":[10,20,30]}`,
+		`{"version":1,"scene":5,"room":0,"seed":1,"epoch":7,"actor":25,"actorType":18,"request":4294967296,"position":[10,20,30]}`,
+	} {
+		if validFullSyncPacket(bad, "FULLSYNC_ENEMY_BOMB", key, lease, 8) {
+			t.Fatalf("invalid bomb request identity accepted: %s", bad)
 		}
 	}
 }
