@@ -69,7 +69,9 @@ Ordinary Stalfos types 0–3 are supported; paired/reviving types 4–5 remain o
 
 ## Cutscene synchronization
 
-- Same-room, same-seed/build teammates receive live camera poses only. No camera traffic enters the persistent team queue. Native cutscene scripts, actor actions, dialogue, teleports and age changes are not replayed remotely.
+- Same-room, same-scene-layer, same-age, same-seed/build teammates receive live camera poses only. No camera traffic enters the persistent team queue. Native cutscene scripts, actor actions, dialogue, teleports and age changes are not replayed remotely.
 - Players elsewhere keep gameplay control. The originating client stages existing item, progression flag, check status and dungeon-item messages and releases them after the native cutscene chain settles. The usual team queue remains responsible for offline replay.
 - Test: trigger a song, fairy upgrade, medallion or story reward with one player in another room; verify no remote camera/control change, then verify one grant and unchanged current health after completion.
 - Test: same room follow and press B to dismiss; test scene changes, lost camera traffic and a local cutscene already in progress. Verify no pointer/script payloads or remote warps.
+
+Camera packets validate scene layer and player age against both sender and receiver state. Delayed progression still uses the existing Anchor team queue and is not a crash-safe transaction; simultaneous independent script triggers and pre-completion disconnects remain limitations.

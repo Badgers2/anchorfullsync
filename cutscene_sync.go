@@ -64,7 +64,20 @@ func validFullSyncCutscene(packet string, key sceneKey) bool {
 	return length > .01 && upLength > .01 && upLength < 4 && dot*dot < length*upLength*.9999
 }
 
+func cutsceneLayoutMatches(packet, state string) bool {
+	layer, age := gjson.Get(state, "sceneLayer"), gjson.Get(state, "linkAge")
+	return fullSyncInteger(layer, 0, 255) && fullSyncInteger(age, 0, 1) &&
+		layer.Int() == gjson.Get(packet, "layer").Int() &&
+		age.Int() == gjson.Get(packet, "age").Int()
+}
+
 func (c *Client) handleFullSyncCutscene(packet string) {
+	c.mu.Lock()
+	state := c.state
+	c.mu.Unlock()
+	if !cutsceneLayoutMatches(packet, state) {
+		return
+	}
 	team, key, members, ok := c.fullSyncMembers()
 	if !ok || team == nil || !validFullSyncCutscene(packet, key) {
 		return
@@ -85,7 +98,16 @@ func (c *Client) handleFullSyncCutscene(packet string) {
 	packet, _ = sjson.Delete(packet, "targetTeamId")
 	packet, _ = sjson.Delete(packet, "targetClientId")
 	for _, member := range members {
-		if member.id != c.id {
+		if member.id == c.id {
+			continue
+		}
+		member.mu.Lock()
+		targetKey, valid := sceneFromState(member.state)
+		matching := valid && targetKey == key && member.conn != nil &&
+			member.team == team && gjson.Get(member.state, "fullSync").Bool() &&
+			cutsceneLayoutMatches(packet, member.state)
+		member.mu.Unlock()
+		if matching {
 			member.sendPacket(packet)
 		}
 	}

@@ -31,3 +31,20 @@ func TestFullSyncCutsceneCamera(t *testing.T) {
 		t.Fatal("cross-room camera accepted")
 	}
 }
+
+func TestCutsceneLayoutScope(t *testing.T) {
+	packet := `{"layer":2,"age":1}`
+	if !cutsceneLayoutMatches(packet, `{"sceneLayer":2,"linkAge":1}`) {
+		t.Fatal("matching layout rejected")
+	}
+	for _, state := range []string{
+		`{"sceneLayer":2,"linkAge":0}`,
+		`{"sceneLayer":3,"linkAge":1}`,
+		`{"sceneLayer":2}`,
+		`{"sceneLayer":2.5,"linkAge":1}`,
+	} {
+		if cutsceneLayoutMatches(packet, state) {
+			t.Fatalf("mismatched layout accepted: %s", state)
+		}
+	}
+}
