@@ -142,7 +142,7 @@ func validFullSyncPacket(packet string, kind string, key sceneKey, lease sceneLe
 		}
 		// A new actor type must have a client-side native combat adapter.
 		switch actorType.Int() {
-		case 0x1B, 0x55, 0x1C0, 0x34, 0x1AF: // Tektite, Deku Baba, Guay, Biri, Wolfos
+		case 0x1B, 0x55, 0x1C0, 0x34, 0x1AF, 0x37, 0x1B0: // Supported native enemy adapters
 		default:
 			return false
 		}
@@ -193,6 +193,10 @@ func validFullSyncPacket(packet string, kind string, key sceneKey, lease sceneLe
 				maxElement = 6
 			case 0x1AF: // Wolfos: four spheres, body cylinder, tail cylinder
 				maxElement = 5
+			case 0x37: // Ceiling Skulltula: body, rear, front shield
+				maxElement = 2
+			case 0x1B0: // Stalchild
+				maxElement = 1
 			}
 			if !fullSyncInteger(gjson.Get(packet, "element"), 0, float64(maxElement)) {
 				return false

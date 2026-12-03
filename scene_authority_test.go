@@ -244,3 +244,18 @@ func TestCylinderEnemyHitSlots(t *testing.T) {
 		t.Fatal("cylinder hit-slot validation failed")
 	}
 }
+
+func TestSkulltulaStalchildSlots(t *testing.T) {
+	key := sceneKey{seed: 1, scene: 5, room: 0}
+	lease := sceneLease{Owner: 4, Epoch: 7}
+	for _, tc := range []struct{ packet string; valid bool }{
+		{`{"version":1,"scene":5,"room":0,"seed":1,"epoch":7,"actor":25,"actorType":55,"flags":256,"damage":0,"element":2}`, true},
+		{`{"version":1,"scene":5,"room":0,"seed":1,"epoch":7,"actor":25,"actorType":55,"flags":256,"damage":0,"element":3}`, false},
+		{`{"version":1,"scene":5,"room":0,"seed":1,"epoch":7,"actor":26,"actorType":432,"flags":256,"damage":0,"element":1}`, true},
+		{`{"version":1,"scene":5,"room":0,"seed":1,"epoch":7,"actor":26,"actorType":432,"flags":256,"damage":0,"element":2}`, false},
+	} {
+		if validFullSyncPacket(tc.packet, "FULLSYNC_ENEMY_HIT", key, lease, 8) != tc.valid {
+			t.Fatalf("incorrect hit-slot decision: %s", tc.packet)
+		}
+	}
+}

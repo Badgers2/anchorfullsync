@@ -44,6 +44,8 @@ The full build and in-game tests are not yet confirmed. All remaining bosses, dy
 | Connected but unresponsive authority | Active peer receives a new epoch after heartbeat timeout; old hits are discarded |
 | Map-spawned Biri: nut, slingshot, sword, ice and contact shock | Native stun/recoil/electricity/defeat behavior; only contacting player takes damage |
 | Normal/white Wolfos: body, tail, guard, shielded swipe and defeat | Correct distinct hitbox, native blocked hits and tail multiplier; switch progress retained |
+| Ceiling Skulltula: front hit, rear hit, nut stun, contact by each player | Native armor and sway, shared defeat, contact damage only on touching client |
+| Map-placed Stalchild: shield recoil, head loss, death, daytime despawn | Same phase and health; body-break allocations remain local; no duplicate drops |
 | Late join in an encounter | Observe initial snapshot and ensure no duplicated boss/enemy |
 | Authority disconnect and return | New owner/epoch, no frozen actors or old-owner control; record any state loss |
 | Separate rooms / team / seed / build | No combat messages accepted outside scope |
@@ -58,3 +60,5 @@ Record exact server/client commit IDs, platform, scene, steps, logs and outcome.
 Additional limitations: transient flags currently send live changes only, not a complete temporary-state snapshot to late joiners. Ordinary enemies are matched only by existing map actor index and scene layer; dynamic spawns and cross-age/layout matching are not complete. FullSync currently trusts teammates' reported attack intents and is intended for cooperative private servers.
 
 Biri spawned by Bari are not synchronized yet. Wolfos uses the shared target distance/yaw but some advanced dodge decisions still inspect the authority player's local input. Exact hit source direction, cosmetic effects, and mixed-frame collision timing require validation.
+
+Ceiling Skulltula is supported by a dedicated six-cylinder adapter; Gold Skulltula remains separate. The Stalchild adapter is restricted to stable map-spawn identities. Hyrule Field's dynamic spawner is not yet replicated.
