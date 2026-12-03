@@ -46,6 +46,8 @@ The full build and in-game tests are not yet confirmed. All remaining bosses, dy
 | Normal/white Wolfos: body, tail, guard, shielded swipe and defeat | Correct distinct hitbox, native blocked hits and tail multiplier; switch progress retained |
 | Ceiling Skulltula: front hit, rear hit, nut stun, contact by each player | Native armor and sway, shared defeat, contact damage only on touching client |
 | Map-placed Stalchild: shield recoil, head loss, death, daytime despawn | Same phase and health; body-break allocations remain local; no duplicate drops |
+| Ordinary Stalfos: shield, sword, ice stun, leap and defeat | 61-joint pose and upper animation layer, distinct guard/body hits, native sword collision and death |
+| Ordinary Dodongo: armored front, vulnerable tail, fire, remote bomb | Native armor precedence, fire quad, shared swallowing/death phase; bomb remains live until phase confirmation |
 | Late join in an encounter | Observe initial snapshot and ensure no duplicated boss/enemy |
 | Authority disconnect and return | New owner/epoch, no frozen actors or old-owner control; record any state loss |
 | Separate rooms / team / seed / build | No combat messages accepted outside scope |
@@ -62,3 +64,5 @@ Additional limitations: transient flags currently send live changes only, not a 
 Biri spawned by Bari are not synchronized yet. Wolfos uses the shared target distance/yaw but some advanced dodge decisions still inspect the authority player's local input. Exact hit source direction, cosmetic effects, and mixed-frame collision timing require validation.
 
 Ceiling Skulltula is supported by a dedicated six-cylinder adapter; Gold Skulltula remains separate. The Stalchild adapter is restricted to stable map-spawn identities. Hyrule Field's dynamic spawner is not yet replicated.
+
+Ordinary Stalfos types 0–3 are supported; paired/reviving types 4–5 remain on original local behavior. Ordinary Dodongo remote bomb confirmation currently matches a swallow phase, not a unique accepted request. Simultaneous bomb submissions and the final death explosion remain incomplete. The expanded snapshot format requires all players to run the same build.

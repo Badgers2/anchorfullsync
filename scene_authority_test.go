@@ -259,3 +259,22 @@ func TestSkulltulaStalchildSlots(t *testing.T) {
 		}
 	}
 }
+
+func TestPolygonEnemyPacketScope(t *testing.T) {
+	key := sceneKey{seed: 1, scene: 5, room: 0}
+	lease := sceneLease{Owner: 4, Epoch: 7}
+	for _, tc := range []struct{ packet, kind string; sender uint64; valid bool }{
+		{`{"version":1,"scene":5,"room":0,"seed":1,"epoch":7,"actor":25,"actorType":2,"flags":256,"damage":0,"element":1}`, "FULLSYNC_ENEMY_HIT", 8, true},
+		{`{"version":1,"scene":5,"room":0,"seed":1,"epoch":7,"actor":25,"actorType":2,"flags":256,"damage":0,"element":2}`, "FULLSYNC_ENEMY_HIT", 8, false},
+		{`{"version":1,"scene":5,"room":0,"seed":1,"epoch":7,"actor":25,"actorType":18,"flags":256,"damage":0,"element":8}`, "FULLSYNC_ENEMY_HIT", 8, true},
+		{`{"version":1,"scene":5,"room":0,"seed":1,"epoch":7,"actor":25,"actorType":18,"flags":256,"damage":0,"element":9}`, "FULLSYNC_ENEMY_HIT", 8, false},
+		{`{"version":1,"scene":5,"room":0,"seed":1,"epoch":7,"actor":25,"actorType":18,"position":[10,20,30]}`, "FULLSYNC_ENEMY_BOMB", 8, true},
+		{`{"version":1,"scene":5,"room":0,"seed":1,"epoch":7,"actor":25,"actorType":18,"position":[10,20,30]}`, "FULLSYNC_ENEMY_BOMB", 4, false},
+		{`{"version":1,"scene":5,"room":0,"seed":1,"epoch":7,"actor":25,"actorType":2,"position":[10,20,30]}`, "FULLSYNC_ENEMY_BOMB", 8, false},
+		{`{"version":1,"scene":5,"room":0,"seed":1,"epoch":7,"actor":25,"actorType":18,"position":[10,20,100001]}`, "FULLSYNC_ENEMY_BOMB", 8, false},
+	} {
+		if validFullSyncPacket(tc.packet, tc.kind, key, lease, tc.sender) != tc.valid {
+			t.Fatalf("incorrect polygon or bomb intent decision: %s", tc.packet)
+		}
+	}
+}

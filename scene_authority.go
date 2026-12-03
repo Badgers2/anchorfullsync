@@ -105,7 +105,8 @@ func (c *Client) handleFullSync(packet string, kind string) {
 		if (kind == "FULLSYNC_GOHMA_HIT" || kind == "FULLSYNC_LARVA_HIT" ||
 			kind == "FULLSYNC_DODONGO_HIT" || kind == "FULLSYNC_DODONGO_BOMB" ||
 			kind == "FULLSYNC_KEESE_HIT" || kind == "FULLSYNC_KEESE_CONTACT" ||
-			kind == "FULLSYNC_ENEMY_HIT" || kind == "FULLSYNC_ENEMY_CONTACT") && member.id != lease.Owner {
+			kind == "FULLSYNC_ENEMY_HIT" || kind == "FULLSYNC_ENEMY_CONTACT" ||
+			kind == "FULLSYNC_ENEMY_BOMB") && member.id != lease.Owner {
 			continue
 		}
 		member.sendPacket(packet)
@@ -134,7 +135,7 @@ func validFullSyncPacket(packet string, kind string, key sceneKey, lease sceneLe
 			return false
 		}
 	}
-	if kind == "FULLSYNC_ENEMY_STATE" || kind == "FULLSYNC_ENEMY_HIT" || kind == "FULLSYNC_ENEMY_CONTACT" {
+	if kind == "FULLSYNC_ENEMY_STATE" || kind == "FULLSYNC_ENEMY_HIT" || kind == "FULLSYNC_ENEMY_CONTACT" || kind == "FULLSYNC_ENEMY_BOMB" {
 		actorType := gjson.Get(packet, "actorType")
 		if !fullSyncInteger(gjson.Get(packet, "actor"), 1, 16777216) ||
 			!fullSyncInteger(actorType, 0, 511) {
@@ -142,7 +143,7 @@ func validFullSyncPacket(packet string, kind string, key sceneKey, lease sceneLe
 		}
 		// A new actor type must have a client-side native combat adapter.
 		switch actorType.Int() {
-		case 0x1B, 0x55, 0x1C0, 0x34, 0x1AF, 0x37, 0x1B0: // Supported native enemy adapters
+		case 0x1B, 0x55, 0x1C0, 0x34, 0x1AF, 0x37, 0x1B0, 0x02, 0x12: // Supported native enemy adapters
 		default:
 			return false
 		}
@@ -166,7 +167,10 @@ func validFullSyncPacket(packet string, kind string, key sceneKey, lease sceneLe
 	switch kind {
 	case "FULLSYNC_GOHMA_STATE", "FULLSYNC_LARVA_STATE", "FULLSYNC_DODONGO_STATE", "FULLSYNC_KEESE_STATE", "FULLSYNC_ENEMY_STATE":
 		return sender == lease.Owner && gjson.Get(packet, "state").IsObject()
-	case "FULLSYNC_DODONGO_BOMB":
+	case "FULLSYNC_DODONGO_BOMB", "FULLSYNC_ENEMY_BOMB":
+		if kind == "FULLSYNC_ENEMY_BOMB" && gjson.Get(packet, "actorType").Int() != 0x12 {
+			return false
+		}
 		if sender == lease.Owner || !gjson.Get(packet, "position").IsArray() {
 			return false
 		}
@@ -195,8 +199,10 @@ func validFullSyncPacket(packet string, kind string, key sceneKey, lease sceneLe
 				maxElement = 5
 			case 0x37: // Ceiling Skulltula: body, rear, front shield
 				maxElement = 2
-			case 0x1B0: // Stalchild
+			case 0x1B0, 0x02: // Stalchild and Stalfos body/shield
 				maxElement = 1
+			case 0x12: // Ordinary Dodongo: six body spheres, three armor triangles
+				maxElement = 8
 			}
 			if !fullSyncInteger(gjson.Get(packet, "element"), 0, float64(maxElement)) {
 				return false
