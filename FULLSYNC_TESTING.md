@@ -66,3 +66,10 @@ Biri spawned by Bari are not synchronized yet. Wolfos uses the shared target dis
 Ceiling Skulltula is supported by a dedicated six-cylinder adapter; Gold Skulltula remains separate. The Stalchild adapter is restricted to stable map-spawn identities. Hyrule Field's dynamic spawner is not yet replicated.
 
 Ordinary Stalfos types 0–3 are supported; paired/reviving types 4–5 remain on original local behavior. Ordinary Dodongo remote bomb confirmation now carries a sender and request ID. Simultaneous submissions, delayed confirmation, and the final death explosion require gameplay validation. The expanded snapshot format requires all players to run the same build.
+
+## Cutscene synchronization
+
+- Same-room, same-seed/build teammates receive live camera poses only. No camera traffic enters the persistent team queue. Native cutscene scripts, actor actions, dialogue, teleports and age changes are not replayed remotely.
+- Players elsewhere keep gameplay control. The originating client stages existing item, progression flag, check status and dungeon-item messages and releases them after the native cutscene chain settles. The usual team queue remains responsible for offline replay.
+- Test: trigger a song, fairy upgrade, medallion or story reward with one player in another room; verify no remote camera/control change, then verify one grant and unchanged current health after completion.
+- Test: same room follow and press B to dismiss; test scene changes, lost camera traffic and a local cutscene already in progress. Verify no pointer/script payloads or remote warps.

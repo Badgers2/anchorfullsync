@@ -90,6 +90,9 @@ func (c *Client) handlePacket(packet string) {
 	case "FULLSYNC_TEMP_FLAG":
 		c.handleFullSyncTempFlag(packet)
 		return
+	case "FULLSYNC_CUTSCENE_CAMERA":
+		c.handleFullSyncCutscene(packet)
+		return
 	case "FULLSYNC_SCENE_AUTHORITY":
 		return // Server-generated packets only.
 	}
