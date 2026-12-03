@@ -10,6 +10,7 @@ import (
 const MAX_TEAM_QUEUE = 512
 
 type Team struct {
+	scenes                   sceneRegistry
 	id                       string
 	clientIdsRequestingState []uint64
 	room                     *Room

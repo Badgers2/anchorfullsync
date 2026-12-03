@@ -3,6 +3,7 @@ package main
 import (
 	"log"
 	"net"
+	"strings"
 	"sync"
 	"time"
 
@@ -22,9 +23,11 @@ type Client struct {
 	state        string     // Client state, current scene, etc.
 	mu           sync.Mutex // Mutex for safely updating state
 	lastActivity time.Time
+	fullSyncHeartbeat time.Time
 }
 
 func (c *Client) attachConnLocked(conn net.Conn) {
+	c.fullSyncHeartbeat = time.Time{}
 	c.conn = conn
 	c.sendCh = make(chan string, sendQueueSize)
 	go c.writeLoop(conn, c.sendCh)
@@ -74,6 +77,25 @@ func (c *Client) handlePacket(packet string) {
 		c.state, _ = sjson.Set(c.state, "clientId", c.id)
 		c.team = team
 		c.mu.Unlock()
+	}
+
+	switch packetType {
+	case "FULLSYNC_REQUEST_SCENE_AUTHORITY", "FULLSYNC_GOHMA_STATE", "FULLSYNC_GOHMA_HIT",
+		"FULLSYNC_LARVA_STATE", "FULLSYNC_LARVA_HIT",
+		"FULLSYNC_DODONGO_STATE", "FULLSYNC_DODONGO_HIT", "FULLSYNC_DODONGO_BOMB",
+		"FULLSYNC_KEESE_STATE", "FULLSYNC_KEESE_HIT", "FULLSYNC_KEESE_CONTACT",
+		"FULLSYNC_ENEMY_STATE", "FULLSYNC_ENEMY_HIT", "FULLSYNC_ENEMY_CONTACT", "FULLSYNC_ENEMY_BOMB":
+		c.handleFullSync(packet, packetType)
+		return
+	case "FULLSYNC_TEMP_FLAG":
+		c.handleFullSyncTempFlag(packet)
+		return
+	case "FULLSYNC_SCENE_AUTHORITY":
+		return // Server-generated packets only.
+	}
+
+	if strings.HasPrefix(packetType, "FULLSYNC_") {
+		return // Unknown protocol messages cannot fall through to unrestricted routing.
 	}
 
 	targetClientId := gjson.Get(packet, "targetClientId")
